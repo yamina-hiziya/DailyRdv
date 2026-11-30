@@ -45,11 +45,11 @@ class RendezVousRepository
         $pdo = Mysql::getInstance()->getPDO();
         $query = $pdo->prepare(
             "SELECT COUNT(*)
-             FROM rendezvous r
-             INNER JOIN service s ON s.id = r.service_id
-             WHERE r.statut <> 'annule'
-               AND r.date_heure < :fin
-               AND DATE_ADD(r.date_heure, INTERVAL s.duree_minutes MINUTE) > :debut"
+            FROM rendezvous r
+            INNER JOIN service s ON s.id = r.service_id
+            WHERE r.statut <> 'annule'
+                AND r.date_heure < :fin
+                AND DATE_ADD(r.date_heure, INTERVAL s.duree_minutes MINUTE) > :debut"
         );
         $query->bindValue(':debut', $debut);
         $query->bindValue(':fin', $fin);
