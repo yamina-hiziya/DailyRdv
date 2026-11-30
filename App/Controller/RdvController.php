@@ -5,6 +5,7 @@ namespace App\Controller;
 use App\Repository\ServiceRepository;
 use App\Repository\RendezVousRepository;
 use App\Entity\RendezVous;
+use App\Tools\Security;
 
 class RdvController extends Controller
 {
@@ -27,11 +28,11 @@ class RdvController extends Controller
                         $this->annuler();
                         break;
                     default:
-                        throw new \Exception("Cette action n'existe pas : " . $_GET['action']);
+                        throw new \Exception("Cette action n'existe pas");
                         break;
                 }
             } else {
-                $this->liste();
+                $this->home();
             }
         } catch (\Exception $e) {
             $this->render('errors/default', [
@@ -45,8 +46,11 @@ class RdvController extends Controller
         $this->render('rdv/home');
     }
 
+    // le planning contient les noms des patients : réservé au praticien connecté
     protected function liste(): void
     {
+        $this->checkPraticien();
+
         $repository = new RendezVousRepository();
         $rendezvousList = $repository->findAll();
 
@@ -105,17 +109,33 @@ class RdvController extends Controller
 
         $rendezvousRepository->create($rendezvous);
 
-        header('Location: ' . BASE_URL . '?controller=rdv&action=liste');
+        header('Location: ' . BASE_URL . '?controller=rdv&action=form&ok=1');
         exit;
     }
 
+    // annulation : praticien connecté, formulaire POST et jeton CSRF valide
     protected function annuler(): void
     {
-        $id = (int) ($_GET['id'] ?? 0);
+        $this->checkPraticien();
+
+        if ($_SERVER['REQUEST_METHOD'] !== 'POST' || !Security::checkCsrfToken($_POST['csrf_token'] ?? null)) {
+            throw new \Exception("Action non autorisée");
+        }
+
+        $id = (int) ($_POST['id'] ?? 0);
         $repository = new RendezVousRepository();
         $repository->annuler($id);
 
         header('Location: ' . BASE_URL . '?controller=rdv&action=liste');
         exit;
+    }
+
+    // si le praticien n'est pas connecté, on le renvoie vers la connexion
+    private function checkPraticien(): void
+    {
+        if (!Security::isLogged()) {
+            header('Location: ' . BASE_URL . '?controller=auth&action=login');
+            exit;
+        }
     }
 }

@@ -19,8 +19,19 @@
         <header class="d-flex flex-wrap align-items-center justify-content-center justify-content-md-between py-3 mb-4 border-bottom">
             <img src="<?php echo BASE_URL; ?>assets/images/dailyrdv-logo-navbar.svg" alt="DailyRdv" height="65">
 
-            <ul class="nav col-12 col-md-auto mb-2 justify-content-center mb-md-0">
-                <li><a href="<?php echo BASE_URL; ?>?controller=rdv&action=liste" class="nav-link px-2 link-dark">Mes rendez-vous</a></li>
+            <ul class="nav col-12 col-md-auto mb-2 justify-content-center mb-md-0 align-items-center">
                 <li><a href="<?php echo BASE_URL; ?>?controller=rdv&action=form" class="nav-link px-2 link-dark">Prendre rendez-vous</a></li>
+                <?php if (\App\Tools\Security::isLogged()): ?>
+                    <li><a href="<?php echo BASE_URL; ?>?controller=rdv&action=liste" class="nav-link px-2 link-dark">Planning</a></li>
+                    <li>
+                        <!-- déconnexion en POST avec jeton CSRF -->
+                        <form method="POST" action="<?php echo BASE_URL; ?>?controller=auth&action=logout" class="d-inline">
+                            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars(\App\Tools\Security::getCsrfToken()) ?>">
+                            <button type="submit" class="btn btn-sm btn-outline-light ms-2">Déconnexion</button>
+                        </form>
+                    </li>
+                <?php else: ?>
+                    <li><a href="<?php echo BASE_URL; ?>?controller=auth&action=login" class="nav-link px-2 link-dark">Espace praticien</a></li>
+                <?php endif; ?>
             </ul>
         </header>

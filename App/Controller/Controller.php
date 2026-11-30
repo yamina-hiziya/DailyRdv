@@ -16,6 +16,10 @@ class Controller
                         $rdvController = new RdvController();
                         $rdvController->route();
                         break;
+                    case 'auth':
+                        $authController = new AuthController();
+                        $authController->route();
+                        break;
                     default:
                         throw new \Exception("Le Controlleur n'existe pas");
                         break;
