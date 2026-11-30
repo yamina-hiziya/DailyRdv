@@ -36,16 +36,23 @@ class RendezVousRepository
     }
 
     /**
-     * Vérifie si un créneau est déjà pris pour un service donné
+     * Vérifie si un créneau chevauche un rendez-vous existant (non annulé)
+     * deux rendez-vous se chevauchent si l'un commence avant la fin de l'autre
+     * et se termine après le début de l'autre
      */
-    public function isCreneauPris(int $serviceId, string $dateHeure): bool
+    public function isCreneauPris(string $debut, string $fin): bool
     {
         $pdo = Mysql::getInstance()->getPDO();
         $query = $pdo->prepare(
-            'SELECT COUNT(*) FROM rendezvous WHERE service_id = :service_id AND date_heure = :date_heure AND statut != "annule"'
+            "SELECT COUNT(*)
+             FROM rendezvous r
+             INNER JOIN service s ON s.id = r.service_id
+             WHERE r.statut <> 'annule'
+               AND r.date_heure < :fin
+               AND DATE_ADD(r.date_heure, INTERVAL s.duree_minutes MINUTE) > :debut"
         );
-        $query->bindValue(':service_id', $serviceId, \PDO::PARAM_INT);
-        $query->bindValue(':date_heure', $dateHeure);
+        $query->bindValue(':debut', $debut);
+        $query->bindValue(':fin', $fin);
         $query->execute();
 
         return (int) $query->fetchColumn() > 0;

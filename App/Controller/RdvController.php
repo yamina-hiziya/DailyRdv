@@ -74,28 +74,52 @@ class RdvController extends Controller
     {
         $serviceRepository = new ServiceRepository();
         $services = $serviceRepository->findAll();
+        $rendezvousRepository = new RendezVousRepository();
 
         $clientNom = trim($_POST['client_nom'] ?? '');
         $clientEmail = trim($_POST['client_email'] ?? '');
         $serviceId = (int) ($_POST['service_id'] ?? 0);
         $date = $_POST['date'] ?? '';
         $heure = $_POST['heure'] ?? '';
-        $dateHeure = $date . ' ' . $heure . ':00';
 
-        if ($clientNom === '' || $clientEmail === '' || $serviceId === 0 || $date === '' || $heure === '') {
-            $this->render('rdv/form', [
-                'services' => $services,
-                'erreur' => 'Merci de remplir tous les champs.',
-            ]);
-            return;
+        $service = $serviceRepository->findOneById($serviceId);
+        // on transforme la date et l'heure en objet DateTime pour faire les calculs
+        $debut = \DateTime::createFromFormat('Y-m-d H:i', $date . ' ' . $heure);
+        $erreur = null;
+
+        // règles métier : on s'arrête à la première erreur
+        if (!Security::checkCsrfToken($_POST['csrf_token'] ?? null)) {
+            $erreur = 'Le formulaire a expiré, merci de réessayer.';
+        } elseif ($clientNom === '' || mb_strlen($clientNom) > 100) {
+            $erreur = 'Merci d\'indiquer votre nom (100 caractères maximum).';
+        } elseif (!filter_var($clientEmail, FILTER_VALIDATE_EMAIL)) {
+            $erreur = 'Merci d\'indiquer un email valide.';
+        } elseif (!$service) {
+            $erreur = 'Merci de choisir un service.';
+        } elseif (!$debut || $debut->format('Y-m-d H:i') !== $date . ' ' . $heure) {
+            $erreur = 'Merci d\'indiquer une date et une heure valides.';
+        } elseif ($debut <= new \DateTime()) {
+            $erreur = 'Le rendez-vous doit être dans le futur.';
+        } elseif ((int) $debut->format('N') > 5) {
+            // N : 1 = lundi ... 7 = dimanche
+            $erreur = 'Le cabinet est ouvert du lundi au vendredi.';
+        } else {
+            // la fin du rendez-vous dépend de la durée du service choisi
+            $fin = (clone $debut)->modify('+' . $service->getDureeMinutes() . ' minutes');
+            $ouverture = (clone $debut)->setTime(9, 0);
+            $fermeture = (clone $debut)->setTime(18, 0);
+
+            if ($debut < $ouverture || $fin > $fermeture) {
+                $erreur = 'Le cabinet reçoit de 9h à 18h : le rendez-vous doit se terminer au plus tard à 18h.';
+            } elseif ($rendezvousRepository->isCreneauPris($debut->format('Y-m-d H:i:s'), $fin->format('Y-m-d H:i:s'))) {
+                $erreur = 'Ce créneau chevauche un rendez-vous existant, merci d\'en choisir un autre.';
+            }
         }
 
-        $rendezvousRepository = new RendezVousRepository();
-
-        if ($rendezvousRepository->isCreneauPris($serviceId, $dateHeure)) {
+        if ($erreur) {
             $this->render('rdv/form', [
                 'services' => $services,
-                'erreur' => 'Ce créneau est déjà réservé, merci d\'en choisir un autre.',
+                'erreur' => $erreur,
             ]);
             return;
         }
@@ -104,11 +128,12 @@ class RdvController extends Controller
         $rendezvous->setClientNom($clientNom);
         $rendezvous->setClientEmail($clientEmail);
         $rendezvous->setServiceId($serviceId);
-        $rendezvous->setDateHeure($dateHeure);
+        $rendezvous->setDateHeure($debut->format('Y-m-d H:i:s'));
         $rendezvous->setStatut('confirme');
 
         $rendezvousRepository->create($rendezvous);
 
+        // on redirige pour éviter une double réservation si on rafraîchit la page
         header('Location: ' . BASE_URL . '?controller=rdv&action=form&ok=1');
         exit;
     }
