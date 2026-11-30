@@ -25,7 +25,7 @@
                 <?php foreach ($rendezvousList as $rdv): ?>
                     <tr>
                         <td><?= htmlspecialchars($rdv->getClientNom()) ?></td>
-                        <td><?= htmlspecialchars($rdv->getDateHeure()) ?></td>
+                        <td><?= htmlspecialchars(date('d/m/Y à H\hi', strtotime($rdv->getDateHeure()))) ?></td>
                         <td>
                             <?php if ($rdv->getStatut() === 'annule'): ?>
                                 <span class="badge bg-secondary">Annulé</span>
