@@ -1,0 +1,19 @@
+# pas de liste des fichiers quand un dossier n'a pas d'index
+
+Options -Indexes
+
+RewriteEngine On
+
+# tous les fichiers cachés (.env, .git, .htaccess...) sont refusés
+
+RewriteRule (^|/)\. - [F,L]
+
+# dossiers internes : le code PHP les charge sur le disque, le navigateur n'y a pas accès
+
+RewriteRule ^(App|Docker|templates|\.git)(/|$) - [F,L]
+
+# fichiers sensibles : fichiers cachés (.env, .htaccess...), configuration, Docker, scripts SQL
+
+<FilesMatch "^(\.._|config\.php|load_env\.php|Dockerfile|docker-compose\.yml|._\.sql|README\.md)$">
+Require all denied
+</FilesMatch>

@@ -30,7 +30,7 @@ class Controller
             }
         } catch (\Exception $e) {
             $this->render('errors/default', [
-                'error' => $e->getMessage()
+                'error' => $this->errorMessage($e)
             ]);
         }
     }
@@ -52,8 +52,19 @@ class Controller
             }
         } catch (\Exception $e) {
             $this->render('errors/default', [
-                'error' => $e->getMessage()
+                'error' => $this->errorMessage($e)
             ]);
         }
+    }
+
+    // les erreurs de base de données ne sont jamais affichées : elles révèlent la structure des tables
+    // on garde le détail dans les logs du serveur
+    protected function errorMessage(\Exception $e): string
+    {
+        if ($e instanceof \PDOException) {
+            error_log('[DailyRdv] ' . $e->getMessage());
+            return "Une erreur technique est survenue. Merci de réessayer plus tard.";
+        }
+        return $e->getMessage();
     }
 }
